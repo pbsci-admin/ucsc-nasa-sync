@@ -24,6 +24,12 @@
         "type": "text"
       },
       {
+        "key": "field_stem_image_url",
+        "name": "image_url",
+        "label": "Image URL",
+        "type": "url"
+      },
+      {
         "key": "field_stem_location",
         "name": "location",
         "label": "Location",

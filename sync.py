@@ -9,6 +9,7 @@ import html
 import json
 import os
 import pathlib
+import re
 import sys
 import time
 import urllib.parse
@@ -69,6 +70,13 @@ def paragraphs(text):
                      for line in text.splitlines() if line.strip())
 
 
+def image_url(record):
+    """Remote address of the listing's NASA-hosted picture, or "" if it has none."""
+    found = re.search(r'<img[^>]+src="(/public/servlet/rtaImage\?[^"]+)"',
+                      record.get("Engagement_Opening_Image__c") or "")
+    return NASA.removesuffix("/public/s") + html.unescape(found[1]) if found else ""
+
+
 def normalize(record):
     source_id = record["Id"]
     url = f"{NASA}/course-offering/{source_id}"
@@ -85,6 +93,7 @@ def normalize(record):
             "source_id": source_id,
             "source_url": url,
             "source_credit": SOURCE_CREDIT,
+            "image_url": image_url(record),
             "location": record.get("Searchable_State__c") or "",
             "open_date": record.get("RegistrationStartDate__c") or "",
             "close_date": close,
@@ -245,6 +254,7 @@ def payload_for(item, wp, term_ids):
     acf = dict(item["acf"])
     for key in DATE_FIELDS:
         acf[key] = acf[key].replace("-", "") or None
+    acf["image_url"] = acf["image_url"] or None
     acf["last_synced"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return {"title": item["title"], "content": item["content"], "acf": acf,
             **{tax: [term_ids[tax][n.casefold()] for n in names] for tax, names in item["terms"].items()}}
