@@ -18,6 +18,12 @@
         "type": "url"
       },
       {
+        "key": "field_stem_source_credit",
+        "name": "source_credit",
+        "label": "Source credit",
+        "type": "text"
+      },
+      {
         "key": "field_stem_location",
         "name": "location",
         "label": "Location",

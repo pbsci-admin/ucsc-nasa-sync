@@ -23,6 +23,8 @@ Never commit `.env`.
 - Listings that disappear from NASA are moved to draft. Nothing is deleted.
   A post moved to draft is not republished automatically if its listing returns.
 - Trashed posts are not recreated, as long as they are still in the trash.
+- The post body holds only the description. The deadline (`close_date`), NASA link (`source_url`)
+  and credit (`source_credit`) are custom fields for the theme or FacetWP template to display.
 - `last_synced` is the last time the sync wrote that post.
 - Safety stop: nothing changes if NASA returns very few listings, or many posts with a
   future deadline vanish at once. `--force` overrides it.

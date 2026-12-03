@@ -20,5 +20,7 @@ for label, path in [("login", "users/me?context=edit"),
                     ("taxonomy level", "taxonomies/education-level")]:
     r = requests.get(f"{base}/wp-json/wp/v2/{path}", auth=auth, headers=headers, timeout=30)
     print(f"{label}: HTTP {r.status_code}")
+    if not r.ok:
+        print("  reply:", " ".join(r.text.split())[:200])
     ok = ok and r.ok
 sys.exit(0 if ok else 1)

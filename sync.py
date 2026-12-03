@@ -20,6 +20,7 @@ NASA = "https://stemgateway.nasa.gov/public/s"
 POST_TYPE = "opportunity"  # also the REST base
 TYPE_TAX = "opportunity-type"
 LEVEL_TAX = "education-level"
+SOURCE_CREDIT = "Source: NASA STEM Gateway"
 # The WordPress host drops requests that use the default python-requests User-Agent.
 USER_AGENT = "stem-sync/0.1"
 STATUSES = "publish,future,draft,pending,private,trash"
@@ -68,29 +69,22 @@ def paragraphs(text):
                      for line in text.splitlines() if line.strip())
 
 
-def pretty_date(iso):
-    d = dt.date.fromisoformat(iso)
-    return f"{d:%B} {d.day}, {d.year}"
-
-
 def normalize(record):
     source_id = record["Id"]
     url = f"{NASA}/course-offering/{source_id}"
     close = record.get("RegistrationEndDate__c") or ""
-    footer = [f"<p><strong>Application deadline:</strong> {pretty_date(close)}</p>"] if close else []
-    footer.append(f'<p><a href="{url}">View full details and apply on NASA STEM Gateway</a></p>')
-    footer.append("<p><em>Source: NASA STEM Gateway</em></p>")
     kind = (record.get("External_Engagement_Type__c") or "").strip()
     levels = [level_name(x.strip()) for x in (record.get("AcademicLevel__c") or "").split(";") if x.strip()]
     return {
         "source_id": source_id,
         "slug": source_id.lower(),
         "title": " ".join(record["Name"].split()),
-        "content": "\n".join([paragraphs(record.get("ProjectDescription__c") or ""), *footer]).strip(),
+        "content": paragraphs(record.get("ProjectDescription__c") or ""),
         "terms": {TYPE_TAX: [kind] if kind else [], LEVEL_TAX: levels},
         "acf": {
             "source_id": source_id,
             "source_url": url,
+            "source_credit": SOURCE_CREDIT,
             "location": record.get("Searchable_State__c") or "",
             "open_date": record.get("RegistrationStartDate__c") or "",
             "close_date": close,
@@ -149,6 +143,12 @@ class WordPress:
             if page >= int(r.headers.get("X-WP-TotalPages", 1)):
                 return items
             page += 1
+
+    def missing_fields(self, names):
+        """WordPress silently drops unknown fields, so confirm they all exist before writing."""
+        schema = self.request("OPTIONS", POST_TYPE).json()["schema"]["properties"]
+        known = (schema.get("acf") or {}).get("properties", {})
+        return [n for n in names if n not in known]
 
     def posts(self):
         """Posts created by this sync, keyed by source ID. Posts without one are never touched."""
@@ -303,6 +303,10 @@ def main():
     if missing:
         sys.exit(f"Missing environment variables: {', '.join(missing)}")
     wp = WordPress(os.environ["WP_URL"], os.environ["WP_USER"], os.environ["WP_APP_PASSWORD"])
+    absent = wp.missing_fields([*items[0]["acf"], "last_synced"])
+    if absent:
+        sys.exit(f"WordPress is missing these fields: {', '.join(absent)}. "
+                 "Add them or re-import config/acf-opportunity.json.")
     posts = wp.posts()
     term_ids = {tax: wp.terms(tax) for tax in (TYPE_TAX, LEVEL_TAX)}
     print(f"WordPress: {len(posts)} synced posts")
