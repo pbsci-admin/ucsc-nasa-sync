@@ -1,0 +1,56 @@
+name: sync
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run changes nothing; apply writes to WordPress
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      limit:
+        description: Maximum creates/updates (blank for no limit)
+        type: string
+        required: false
+  # Enable once manual runs succeed. Times are UTC. Scheduled runs apply changes.
+  # schedule:
+  #   - cron: "17 13 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: sync
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps chromium
+      - name: Check WordPress access
+        env:
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: python check_wp.py
+      - name: Sync
+        env:
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.mode == 'apply' }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          args=()
+          if [ "$APPLY" = "true" ]; then args+=(--apply); fi
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          python sync.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-report
+          path: out/*.csv
+          retention-days: 14

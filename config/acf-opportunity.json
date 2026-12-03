@@ -1,0 +1,93 @@
+[
+  {
+    "key": "group_stem_opportunity",
+    "title": "Opportunity details",
+    "show_in_rest": 1,
+    "active": true,
+    "fields": [
+      {
+        "key": "field_stem_source_id",
+        "name": "source_id",
+        "label": "Source ID",
+        "type": "text"
+      },
+      {
+        "key": "field_stem_source_url",
+        "name": "source_url",
+        "label": "Source URL",
+        "type": "url"
+      },
+      {
+        "key": "field_stem_location",
+        "name": "location",
+        "label": "Location",
+        "type": "text"
+      },
+      {
+        "key": "field_stem_open_date",
+        "name": "open_date",
+        "label": "Open date",
+        "type": "date_picker",
+        "display_format": "m/d/Y",
+        "return_format": "Y-m-d"
+      },
+      {
+        "key": "field_stem_close_date",
+        "name": "close_date",
+        "label": "Application deadline",
+        "type": "date_picker",
+        "display_format": "m/d/Y",
+        "return_format": "Y-m-d"
+      },
+      {
+        "key": "field_stem_activity_start",
+        "name": "activity_start",
+        "label": "Activity start date",
+        "type": "date_picker",
+        "display_format": "m/d/Y",
+        "return_format": "Y-m-d"
+      },
+      {
+        "key": "field_stem_activity_end",
+        "name": "activity_end",
+        "label": "Activity end date",
+        "type": "date_picker",
+        "display_format": "m/d/Y",
+        "return_format": "Y-m-d"
+      },
+      {
+        "key": "field_stem_activity_format",
+        "name": "activity_format",
+        "label": "Activity format",
+        "type": "text"
+      },
+      {
+        "key": "field_stem_audience",
+        "name": "audience",
+        "label": "Audience",
+        "type": "text"
+      },
+      {
+        "key": "field_stem_citizenship",
+        "name": "citizenship",
+        "label": "Citizenship requirement",
+        "type": "text"
+      },
+      {
+        "key": "field_stem_last_synced",
+        "name": "last_synced",
+        "label": "Last synced",
+        "type": "text"
+      }
+    ],
+    "location": [
+      [
+        {
+          "param": "post_type",
+          "operator": "==",
+          "value": "opportunity"
+        }
+      ]
+    ]
+  }
+]
