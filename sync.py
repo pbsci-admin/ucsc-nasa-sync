@@ -26,6 +26,7 @@ SOURCE_CREDIT = "Source: NASA STEM Gateway"
 USER_AGENT = "stem-sync/0.1"
 STATUSES = "publish,future,draft,pending,private,trash"
 DATE_FIELDS = ("open_date", "close_date", "activity_start", "activity_end")
+RETRY_WAITS = (15, 30, 60, 120)  # seconds to wait after each HTTP 429
 MIN_RECORDS = 20  # NASA listed 230 on 2026-12-03
 OUT = pathlib.Path("out")
 
@@ -129,17 +130,31 @@ def export(items):
 # ---------------------------------------------------------------- WordPress
 
 class WordPress:
-    def __init__(self, url, user, password):
+    def __init__(self, url, user, password, delay=2.0):
         if not url.startswith("https://"):
             sys.exit("WP_URL must start with https://")
         self.base = url.rstrip("/") + "/wp-json/wp/v2/"
         self.session = requests.Session()
         self.session.auth = (user, password)
         self.session.headers["User-Agent"] = USER_AGENT
+        self.delay = delay
+        self.last_write = 0.0
 
     def request(self, method, path, **kwargs):
         # Redirects are refused: a redirected POST silently becomes a GET.
-        r = self.session.request(method, self.base + path, timeout=60, allow_redirects=False, **kwargs)
+        for wait in (*RETRY_WAITS, None):
+            if method == "POST":  # space out every write, including new terms
+                time.sleep(max(0.0, self.last_write + self.delay - time.monotonic()))
+            r = self.session.request(method, self.base + path, timeout=60, allow_redirects=False, **kwargs)
+            if method == "POST":
+                self.last_write = time.monotonic()
+            if r.status_code != 429 or wait is None:
+                break
+            # A 429 means the request was refused, so sending it again cannot duplicate anything.
+            asked = r.headers.get("Retry-After", "")
+            wait = min(max(wait, int(asked)), 300) if asked.isdigit() else wait
+            print(f"rate limited; retrying in {wait}s")
+            time.sleep(wait)
         if r.status_code >= 300:
             raise RuntimeError(f"{method} {path}: HTTP {r.status_code} {r.text[:300]}")
         return r
@@ -260,7 +275,7 @@ def payload_for(item, wp, term_ids):
             **{tax: [term_ids[tax][n.casefold()] for n in names] for tax, names in item["terms"].items()}}
 
 
-def apply(plan, wp, term_ids, new_status, delay):
+def apply(plan, wp, term_ids, new_status):
     failures = streak = 0
     for action, item, post, _ in plan:
         try:
@@ -279,7 +294,6 @@ def apply(plan, wp, term_ids, new_status, delay):
             if streak >= 5:
                 print("stopping after 5 failures in a row")
                 break
-        time.sleep(delay)
     return failures
 
 
@@ -291,7 +305,7 @@ def main():
     parser.add_argument("--csv-only", action="store_true", help="fetch from NASA only; no WordPress access")
     parser.add_argument("--limit", type=int, help="act on at most N creates/updates, and close nothing")
     parser.add_argument("--new-status", choices=["draft", "publish"], default="draft")
-    parser.add_argument("--delay", type=float, default=1.0, help="seconds between WordPress writes")
+    parser.add_argument("--delay", type=float, default=2.0, help="seconds between WordPress writes")
     parser.add_argument("--force", action="store_true", help="skip the safety stop")
     args = parser.parse_args()
     if args.csv_only and args.apply:
@@ -312,7 +326,7 @@ def main():
     missing = [v for v in ("WP_URL", "WP_USER", "WP_APP_PASSWORD") if not os.environ.get(v)]
     if missing:
         sys.exit(f"Missing environment variables: {', '.join(missing)}")
-    wp = WordPress(os.environ["WP_URL"], os.environ["WP_USER"], os.environ["WP_APP_PASSWORD"])
+    wp = WordPress(os.environ["WP_URL"], os.environ["WP_USER"], os.environ["WP_APP_PASSWORD"], args.delay)
     absent = wp.missing_fields([*items[0]["acf"], "last_synced"])
     if absent:
         sys.exit(f"WordPress is missing these fields: {', '.join(absent)}. "
@@ -337,7 +351,7 @@ def main():
     if not args.apply:
         print("dry run: WordPress was not changed")
         return
-    failures = apply(plan, wp, term_ids, args.new_status, args.delay)
+    failures = apply(plan, wp, term_ids, args.new_status)
     if failures:
         sys.exit(f"{failures} change(s) failed")
     print("done")
