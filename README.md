@@ -17,7 +17,7 @@ Never commit `.env`.
 ## How the sync behaves
 - Listings come from the search request that the NASA explore page makes itself.
 - Posts are matched on the `source_id` field. Posts without one are never touched.
-- New posts are drafts unless `--new-status publish` is given.
+- `sync.py` creates drafts unless `--new-status publish` is given. The GitHub workflow publishes.
 - Changed listings overwrite the title, content, fields and terms, including manual edits.
   The post status is left alone.
 - Listings that disappear from NASA are moved to draft. Nothing is deleted.
@@ -28,8 +28,7 @@ Never commit `.env`.
 - Pictures are not copied to WordPress. `image_url` points at the copy hosted by NASA.
 - Writes are spaced three seconds apart. Refused requests (HTTP 429) are retried after a wait, as are
   dropped connections for reads, updates and terms. A dropped post creation is picked up by the next run.
-- Education levels are grouped under `K-12`, `Undergraduate` and `Graduate & Postdoctoral`.
-  Posts get both the group and the level.
+- Education levels are reduced to `K-12`, `Undergraduate` and `Graduate & Postdoctoral`.
 - `last_synced` is the last time the sync wrote that post.
 - Safety stop: nothing changes if NASA returns very few listings, or many posts with a
   future deadline vanish at once. `--force` overrides it.
@@ -43,7 +42,8 @@ Never commit `.env`.
 - Secrets `WP_URL`, `WP_USER`, `WP_APP_PASSWORD`
   (Settings > Secrets and variables > Actions). No quotes around the password there.
 - Actions > sync > Run workflow. The default mode is a dry run; the CSVs are attached to the run.
-- To schedule daily runs, uncomment `schedule` in `.github/workflows/sync.yml`.
+- It also runs nightly at 10:00 UTC and applies changes. To pause it, remove `schedule` from
+  `.github/workflows/sync.yml` or disable the workflow in the Actions tab.
 
 ## Notes
 - The WordPress host drops the default `python-requests` User-Agent, so the scripts send `stem-sync/0.1`.

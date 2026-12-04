@@ -29,12 +29,11 @@
       "type": "checkboxes",
       "source": "tax/education-level",
       "parent_term": "",
-      "hierarchical": "yes",
-      "show_expanded": "no",
+      "hierarchical": "no",
       "ghosts": "no",
       "preserve_ghosts": "no",
       "operator": "or",
-      "orderby": "display_value",
+      "orderby": "count",
       "count": "50"
     },
     {

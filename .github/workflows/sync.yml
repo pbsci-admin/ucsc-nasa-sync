@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: dry-run changes nothing; apply writes to WordPress
+        description: dry-run changes nothing; apply writes to WordPress and publishes new listings
         type: choice
         options: [dry-run, apply]
         default: dry-run
@@ -11,9 +11,9 @@ on:
         description: Maximum creates/updates (blank for no limit)
         type: string
         required: false
-  # Enable once manual runs succeed. Times are UTC. Scheduled runs apply changes.
-  # schedule:
-  #   - cron: "17 13 * * *"
+  # Nightly, in UTC. Scheduled runs apply changes.
+  schedule:
+    - cron: "0 10 * * *"
 permissions:
   contents: read
 concurrency:
@@ -45,7 +45,7 @@ jobs:
           LIMIT: ${{ inputs.limit }}
         run: |
           args=()
-          if [ "$APPLY" = "true" ]; then args+=(--apply); fi
+          if [ "$APPLY" = "true" ]; then args+=(--apply --new-status publish); fi
           if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
           python sync.py "${args[@]}"
       - uses: actions/upload-artifact@v4
