@@ -1,0 +1,167 @@
+{
+  "facets": [
+    {
+      "name": "opp_search",
+      "label": "Search",
+      "type": "search",
+      "search_engine": "",
+      "placeholder": "Search opportunities",
+      "auto_refresh": "yes"
+    },
+    {
+      "name": "opp_type",
+      "label": "Opportunity type",
+      "type": "checkboxes",
+      "source": "tax/opportunity-type",
+      "parent_term": "",
+      "hierarchical": "no",
+      "show_expanded": "no",
+      "ghosts": "no",
+      "preserve_ghosts": "no",
+      "operator": "or",
+      "orderby": "count",
+      "count": "50",
+      "soft_limit": "10"
+    },
+    {
+      "name": "opp_level",
+      "label": "Education level",
+      "type": "checkboxes",
+      "source": "tax/education-level",
+      "parent_term": "",
+      "hierarchical": "yes",
+      "show_expanded": "no",
+      "ghosts": "no",
+      "preserve_ghosts": "no",
+      "operator": "or",
+      "orderby": "display_value",
+      "count": "50"
+    },
+    {
+      "name": "opp_location",
+      "label": "Location",
+      "type": "fselect",
+      "source": "cf/location",
+      "label_any": "Any location",
+      "parent_term": "",
+      "hierarchical": "no",
+      "multiple": "yes",
+      "ghosts": "no",
+      "preserve_ghosts": "no",
+      "operator": "or",
+      "orderby": "count",
+      "count": "50"
+    },
+    {
+      "name": "opp_format",
+      "label": "Format",
+      "type": "checkboxes",
+      "source": "cf/activity_format",
+      "parent_term": "",
+      "hierarchical": "no",
+      "show_expanded": "no",
+      "ghosts": "no",
+      "preserve_ghosts": "no",
+      "operator": "or",
+      "orderby": "count",
+      "count": "50",
+      "soft_limit": "10"
+    },
+    {
+      "name": "opp_citizenship",
+      "label": "Citizenship requirement",
+      "type": "checkboxes",
+      "source": "cf/citizenship",
+      "parent_term": "",
+      "hierarchical": "no",
+      "show_expanded": "no",
+      "ghosts": "no",
+      "preserve_ghosts": "no",
+      "operator": "or",
+      "orderby": "count",
+      "count": "50",
+      "soft_limit": "10"
+    },
+    {
+      "name": "opp_sort",
+      "label": "Sort",
+      "type": "sort",
+      "default_label": "Sort by",
+      "sort_options": [
+        {
+          "label": "Deadline: soonest",
+          "name": "deadline_soonest",
+          "orderby": [
+            {
+              "key": "cf/close_date",
+              "order": "ASC",
+              "type": "CHAR"
+            }
+          ]
+        },
+        {
+          "label": "Deadline: latest",
+          "name": "deadline_latest",
+          "orderby": [
+            {
+              "key": "cf/close_date",
+              "order": "DESC",
+              "type": "CHAR"
+            }
+          ]
+        },
+        {
+          "label": "Recently opened",
+          "name": "newest_open",
+          "orderby": [
+            {
+              "key": "cf/open_date",
+              "order": "DESC",
+              "type": "CHAR"
+            }
+          ]
+        },
+        {
+          "label": "Title: A to Z",
+          "name": "title_az",
+          "orderby": [
+            {
+              "key": "title",
+              "order": "ASC",
+              "type": "CHAR"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "opp_reset",
+      "label": "Reset",
+      "type": "reset",
+      "reset_ui": "button",
+      "reset_text": "Clear filters",
+      "reset_mode": "off",
+      "reset_facets": [],
+      "auto_hide": "yes"
+    },
+    {
+      "name": "opp_count",
+      "label": "Result count",
+      "type": "pager",
+      "pager_type": "counts",
+      "count_text_plural": "Showing [lower]-[upper] of [total] opportunities",
+      "count_text_singular": "1 opportunity",
+      "count_text_none": "No opportunities match these filters"
+    },
+    {
+      "name": "opp_pages",
+      "label": "Pages",
+      "type": "pager",
+      "pager_type": "numbers",
+      "inner_size": "2",
+      "dots_label": "…",
+      "prev_label": "« Previous",
+      "next_label": "Next »"
+    }
+  ]
+}

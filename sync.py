@@ -65,6 +65,17 @@ def level_name(code):
     return f"Grade {code}" if code.isdigit() else code
 
 
+def level_group(name):
+    """Parent term for an education level, or None if it has no group."""
+    if name == "Kindergarten" or name.startswith("Grade "):
+        return "K-12"
+    if name.startswith("Undergraduate "):
+        return "Undergraduate"
+    if name in ("Graduate Master's", "Graduate Doctoral", "Post Doctoral"):
+        return "Graduate & Postdoctoral"
+    return None
+
+
 def paragraphs(text):
     # "[" is encoded so that listing text can never run a WordPress shortcode.
     return "\n".join(f"<p>{html.escape(line.strip(), quote=False).replace('[', '&#91;')}</p>"
@@ -84,12 +95,14 @@ def normalize(record):
     close = record.get("RegistrationEndDate__c") or ""
     kind = (record.get("External_Engagement_Type__c") or "").strip()
     levels = [level_name(x.strip()) for x in (record.get("AcademicLevel__c") or "").split(";") if x.strip()]
+    # Group terms come first so that they exist before their children are created.
+    groups = list(dict.fromkeys(g for g in map(level_group, levels) if g))
     return {
         "source_id": source_id,
         "slug": source_id.lower(),
         "title": " ".join(record["Name"].split()),
         "content": paragraphs(record.get("ProjectDescription__c") or ""),
-        "terms": {TYPE_TAX: [kind] if kind else [], LEVEL_TAX: levels},
+        "terms": {TYPE_TAX: [kind] if kind else [], LEVEL_TAX: groups + levels},
         "acf": {
             "source_id": source_id,
             "source_url": url,
@@ -191,8 +204,25 @@ class WordPress:
     def terms(self, taxonomy):
         return {html.unescape(t["name"]).casefold(): t["id"] for t in self.get_all(taxonomy)}
 
-    def create_term(self, taxonomy, name):
-        return self.request("POST", taxonomy, json={"name": name}).json()["id"]
+    def create_term(self, taxonomy, name, parent=0):
+        body = {"name": name, "parent": parent} if parent else {"name": name}
+        return self.request("POST", taxonomy, json=body).json()["id"]
+
+    def ungrouped_levels(self):
+        """Existing education levels that belong in a group but have no parent yet."""
+        found = []
+        for term in self.get_all(LEVEL_TAX):
+            group = level_group(html.unescape(term["name"]))
+            if group and not term["parent"]:
+                found.append((term["id"], group))
+        return found
+
+    def group_levels(self, loose, term_ids):
+        ids = term_ids[LEVEL_TAX]
+        for term_id, group in loose:
+            if group.casefold() not in ids:
+                ids[group.casefold()] = self.create_term(LEVEL_TAX, group)
+            self.request("POST", f"{LEVEL_TAX}/{term_id}", json={"parent": ids[group.casefold()]})
 
     def save(self, payload, post_id=None):
         path = f"{POST_TYPE}/{post_id}" if post_id else POST_TYPE
@@ -264,7 +294,9 @@ def payload_for(item, wp, term_ids):
     for taxonomy, names in item["terms"].items():
         for name in names:
             if name.casefold() not in term_ids[taxonomy]:
-                term_ids[taxonomy][name.casefold()] = wp.create_term(taxonomy, name)
+                group = level_group(name) if taxonomy == LEVEL_TAX else None
+                parent = term_ids[taxonomy][group.casefold()] if group else 0
+                term_ids[taxonomy][name.casefold()] = wp.create_term(taxonomy, name, parent)
                 print(f"added {taxonomy} term: {name}")
     acf = dict(item["acf"])
     for key in DATE_FIELDS:
@@ -339,6 +371,9 @@ def main():
     if problem and not args.force:
         sys.exit(f"SAFETY STOP, nothing changed: {problem}")
 
+    loose = wp.ungrouped_levels()
+    if loose:
+        print(f"{len(loose)} existing education level terms need a parent group")
     plan = build_plan(items, posts, term_ids)
     if args.limit:
         plan = [step for step in plan if step[0] != "close"][:args.limit]
@@ -351,6 +386,7 @@ def main():
     if not args.apply:
         print("dry run: WordPress was not changed")
         return
+    wp.group_levels(loose, term_ids)
     failures = apply(plan, wp, term_ids, args.new_status)
     if failures:
         sys.exit(f"{failures} change(s) failed")
