@@ -26,7 +26,7 @@ SOURCE_CREDIT = "Source: NASA STEM Gateway"
 USER_AGENT = "stem-sync/0.1"
 STATUSES = "publish,future,draft,pending,private,trash"
 DATE_FIELDS = ("open_date", "close_date", "activity_start", "activity_end")
-RETRY_WAITS = (15, 30, 60, 120)  # seconds to wait after each HTTP 429
+RETRY_WAITS = (15, 30, 60, 120)  # seconds to wait after a refused or dropped request
 MIN_RECORDS = 20  # NASA listed 230 on 2026-12-03
 OUT = pathlib.Path("out")
 
@@ -142,8 +142,14 @@ def export(items):
 
 # ---------------------------------------------------------------- WordPress
 
+class WordPressError(RuntimeError):
+    def __init__(self, message, response):
+        super().__init__(message)
+        self.response = response
+
+
 class WordPress:
-    def __init__(self, url, user, password, delay=2.0):
+    def __init__(self, url, user, password, delay=3.0):
         if not url.startswith("https://"):
             sys.exit("WP_URL must start with https://")
         self.base = url.rstrip("/") + "/wp-json/wp/v2/"
@@ -153,14 +159,25 @@ class WordPress:
         self.delay = delay
         self.last_write = 0.0
 
-    def request(self, method, path, **kwargs):
-        # Redirects are refused: a redirected POST silently becomes a GET.
+    def request(self, method, path, repeatable=None, **kwargs):
+        # Reading, or updating something by its ID, is safe to repeat. Creating is not.
+        if repeatable is None:
+            repeatable = method != "POST" or "/" in path
         for wait in (*RETRY_WAITS, None):
             if method == "POST":  # space out every write, including new terms
                 time.sleep(max(0.0, self.last_write + self.delay - time.monotonic()))
-            r = self.session.request(method, self.base + path, timeout=60, allow_redirects=False, **kwargs)
-            if method == "POST":
-                self.last_write = time.monotonic()
+            try:
+                # Redirects are refused: a redirected POST silently becomes a GET.
+                r = self.session.request(method, self.base + path, timeout=60, allow_redirects=False, **kwargs)
+            except (requests.ConnectionError, requests.Timeout) as exc:
+                if not repeatable or wait is None:
+                    raise
+                print(f"connection problem ({type(exc).__name__}); retrying in {wait}s")
+                time.sleep(wait)
+                continue
+            finally:
+                if method == "POST":
+                    self.last_write = time.monotonic()
             if r.status_code != 429 or wait is None:
                 break
             # A 429 means the request was refused, so sending it again cannot duplicate anything.
@@ -169,7 +186,7 @@ class WordPress:
             print(f"rate limited; retrying in {wait}s")
             time.sleep(wait)
         if r.status_code >= 300:
-            raise RuntimeError(f"{method} {path}: HTTP {r.status_code} {r.text[:300]}")
+            raise WordPressError(f"{method} {path}: HTTP {r.status_code} {r.text[:300]}", r)
         return r
 
     def get_all(self, path, **params):
@@ -206,7 +223,13 @@ class WordPress:
 
     def create_term(self, taxonomy, name, parent=0):
         body = {"name": name, "parent": parent} if parent else {"name": name}
-        return self.request("POST", taxonomy, json=body).json()["id"]
+        # Repeating this is safe: WordPress refuses a duplicate name and returns the existing ID.
+        try:
+            return self.request("POST", taxonomy, repeatable=True, json=body).json()["id"]
+        except WordPressError as exc:
+            if exc.response.status_code == 400 and exc.response.json().get("code") == "term_exists":
+                return exc.response.json()["data"]["term_id"]
+            raise
 
     def ungrouped_levels(self):
         """Existing education levels that belong in a group but have no parent yet."""
@@ -323,6 +346,8 @@ def apply(plan, wp, term_ids, new_status):
             print(f"FAILED {action} {item['title'] if item else post['id']}: {exc}")
             failures += 1
             streak += 1
+            if isinstance(exc, requests.ConnectionError):
+                time.sleep(RETRY_WAITS[1])  # give the site a pause before the next post
             if streak >= 5:
                 print("stopping after 5 failures in a row")
                 break
@@ -337,7 +362,7 @@ def main():
     parser.add_argument("--csv-only", action="store_true", help="fetch from NASA only; no WordPress access")
     parser.add_argument("--limit", type=int, help="act on at most N creates/updates, and close nothing")
     parser.add_argument("--new-status", choices=["draft", "publish"], default="draft")
-    parser.add_argument("--delay", type=float, default=2.0, help="seconds between WordPress writes")
+    parser.add_argument("--delay", type=float, default=3.0, help="seconds between WordPress writes")
     parser.add_argument("--force", action="store_true", help="skip the safety stop")
     args = parser.parse_args()
     if args.csv_only and args.apply:

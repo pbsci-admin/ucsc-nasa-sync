@@ -26,7 +26,8 @@ Never commit `.env`.
 - The post body holds only the description. The deadline (`close_date`), NASA link (`source_url`)
   and credit (`source_credit`) are custom fields for the theme or FacetWP template to display.
 - Pictures are not copied to WordPress. `image_url` points at the copy hosted by NASA.
-- Writes are spaced two seconds apart, and refused requests (HTTP 429) are retried after a wait.
+- Writes are spaced three seconds apart. Refused requests (HTTP 429) are retried after a wait, as are
+  dropped connections for reads, updates and terms. A dropped post creation is picked up by the next run.
 - Education levels are grouped under `K-12`, `Undergraduate` and `Graduate & Postdoctoral`.
   Posts get both the group and the level.
 - `last_synced` is the last time the sync wrote that post.
