@@ -88,7 +88,8 @@ def image(record):
     """Picture address and alt text for a listing.
 
     NASA's alt text is only a file name, so it is used to look up a description in
-    config/image-alt.json. A picture without a description is replaced by the default image.
+    config/image-alt.json. A picture without a description, or listed under "use_default",
+    is replaced by the default image.
     """
     found = re.search(r'<img[^>]+src="(/public/servlet/rtaImage\?[^"]+)"[^>]*>',
                       record.get("Engagement_Opening_Image__c") or "")
@@ -98,7 +99,8 @@ def image(record):
         alt = IMAGE_ALT["nasa"].get(name)
         if alt:
             return NASA.removesuffix("/public/s") + html.unescape(found[1]), alt
-        UNDESCRIBED.setdefault(name or "(no file name)", []).append(record["Name"])
+        if name not in IMAGE_ALT.get("use_default", []):  # pictures chosen not to show
+            UNDESCRIBED.setdefault(name or "(no file name)", []).append(record["Name"])
     return IMAGE_ALT["default"]["url"], IMAGE_ALT["default"]["alt"]
 
 
