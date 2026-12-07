@@ -30,6 +30,12 @@
         "type": "url"
       },
       {
+        "key": "field_stem_image_alt",
+        "name": "image_alt",
+        "label": "Image alt text",
+        "type": "text"
+      },
+      {
         "key": "field_stem_location",
         "name": "location",
         "label": "Location",

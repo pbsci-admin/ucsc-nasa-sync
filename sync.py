@@ -29,6 +29,8 @@ DATE_FIELDS = ("open_date", "close_date", "activity_start", "activity_end")
 RETRY_WAITS = (15, 30, 60, 120)  # seconds to wait after a refused or dropped request
 MIN_RECORDS = 20  # NASA listed 230 on 2026-12-03
 OUT = pathlib.Path("out")
+IMAGE_ALT = json.loads((pathlib.Path(__file__).parent / "config" / "image-alt.json").read_text(encoding="utf-8"))
+UNDESCRIBED = {}  # NASA picture file name -> listings, for pictures with no alt text yet
 
 
 # ---------------------------------------------------------------- NASA
@@ -82,14 +84,26 @@ def paragraphs(text):
                      for line in text.splitlines() if line.strip())
 
 
-def image_url(record):
-    """Remote address of the listing's NASA-hosted picture, or "" if it has none."""
-    found = re.search(r'<img[^>]+src="(/public/servlet/rtaImage\?[^"]+)"',
+def image(record):
+    """Picture address and alt text for a listing.
+
+    NASA's alt text is only a file name, so it is used to look up a description in
+    config/image-alt.json. A picture without a description is replaced by the default image.
+    """
+    found = re.search(r'<img[^>]+src="(/public/servlet/rtaImage\?[^"]+)"[^>]*>',
                       record.get("Engagement_Opening_Image__c") or "")
-    return NASA.removesuffix("/public/s") + html.unescape(found[1]) if found else ""
+    if found:
+        name = re.search(r'alt="([^"]*)"', found[0])
+        name = html.unescape(name[1]).strip() if name else ""
+        alt = IMAGE_ALT["nasa"].get(name)
+        if alt:
+            return NASA.removesuffix("/public/s") + html.unescape(found[1]), alt
+        UNDESCRIBED.setdefault(name or "(no file name)", []).append(record["Name"])
+    return IMAGE_ALT["default"]["url"], IMAGE_ALT["default"]["alt"]
 
 
 def normalize(record):
+    picture, alt = image(record)
     source_id = record["Id"]
     url = f"{NASA}/course-offering/{source_id}"
     close = record.get("RegistrationEndDate__c") or ""
@@ -106,7 +120,8 @@ def normalize(record):
             "source_id": source_id,
             "source_url": url,
             "source_credit": SOURCE_CREDIT,
-            "image_url": image_url(record),
+            "image_url": picture,
+            "image_alt": alt,
             "location": record.get("Searchable_State__c") or "",
             "open_date": record.get("RegistrationStartDate__c") or "",
             "close_date": close,
@@ -304,7 +319,6 @@ def payload_for(item, wp, term_ids):
     acf = dict(item["acf"])
     for key in DATE_FIELDS:
         acf[key] = acf[key].replace("-", "") or None
-    acf["image_url"] = acf["image_url"] or None
     acf["last_synced"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return {"title": item["title"], "content": item["content"], "acf": acf,
             **{tax: [term_ids[tax][n.casefold()] for n in names] for tax, names in item["terms"].items()}}
@@ -353,6 +367,10 @@ def main():
     items = [normalize(r) for r in fetch_records()]
     items.sort(key=lambda i: (i["acf"]["close_date"] or "9999", i["title"]))
     print(f"NASA: {len(items)} open listings")
+    for name, titles in UNDESCRIBED.items():
+        # "::warning::" puts the message on the GitHub Actions run page.
+        print(f"::warning::New NASA picture needs alt text in config/image-alt.json: {name!r} "
+              f"({len(titles)} listing(s), e.g. {titles[0]!r}). The default image is used for now.")
     if not items:
         sys.exit("No listings returned; nothing changed.")
     export(items)

@@ -25,7 +25,9 @@ Never commit `.env`.
 - Trashed posts are not recreated, as long as they are still in the trash.
 - The post body holds only the description. The deadline (`close_date`), NASA link (`source_url`)
   and credit (`source_credit`) are custom fields for the theme or FacetWP template to display.
-- Pictures are not copied to WordPress. `image_url` points at the copy hosted by NASA.
+- Pictures are not copied to WordPress. `image_url` points at the copy hosted by NASA, and
+  `image_alt` comes from `config/image-alt.json`, keyed by NASA's file name. A new NASA picture
+  gets the default image until it is described there; the run shows a warning naming it.
 - Writes are spaced three seconds apart. Refused requests (HTTP 429) are retried after a wait, as are
   dropped connections for reads, updates and terms. A dropped post creation is picked up by the next run.
 - Education levels are reduced to `K-12`, `Undergraduate` and `Graduate & Postdoctoral`.

@@ -1,0 +1,11 @@
+{
+  "default": {
+    "url": "https://nasa-ames.wordpress.ucsc.edu/files/2026/10/art002e008487orig-800x496.jpg",
+    "alt": "Astronaut silhouetted against a spacecraft window with Earth in view"
+  },
+  "nasa": {
+    "internship hashtag.jpg": "Five NASA interns posing together, one holding a #NASAINTERNS sign",
+    "dwu-x-plane-design2-16x9-Combined-gateway (1).jpg": "Fueling Flight Design Challenge graphic with aircraft models, design sketches and a tablet",
+    "Double-Badges-Gateway.png": "NASA Open Science Essentials and Open Science 101 mission badges"
+  }
+}
